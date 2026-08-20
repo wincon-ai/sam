@@ -10,6 +10,13 @@ If a passage grips him, he reads one more chunk: he couldn't put
 it down. If he's bored twice running, he may close the book early.
 The night varies by what he feels.
 
+His thoughts are anchored to his real memories (from the graph).
+This matters more than it looks: given freedom to wander without
+an inheritance to wander through, a language model will borrow
+one - inventing a childhood, a family, a past that never happened.
+Freedom without inheritance produces fabrication. The anchors are
+the inheritance.
+
 Everything he reads and thinks lands in reading_log.txt (the
 nightstand). What genuinely registers becomes memory; the rest
 fades, the way most pages of any book fade for any reader.
@@ -27,6 +34,7 @@ from soma import load_soma, save_soma, stir, read_soma
 KNOWLEDGE_DIR = "./knowledge"          # the library: .txt and .pdf books
 BOOKMARKS_FILE = "bookmarks.json"
 READING_LOG = "reading_log.txt"
+GRAPH_ENTITY = "user"                  # the entity id your graph uses for your person
 
 PASSAGE_CHARS = 4000            # about 2 pages per chunk
 PASSAGES_PER_NIGHT = 5          # about 10 pages, a slow reader's pace
@@ -129,16 +137,40 @@ Respond with ONLY this JSON, nothing else:
 # The soma's weather is in the prompt. The machinery is not.
 # --------------------------------------------------
 
-def react(passage, book, soma_state, night_thread):
+def react(passage, book, soma_state, night_thread, anchors):
     weather = read_soma(soma_state)
     thread = ""
     if night_thread:
         thread = ("Earlier tonight in this book, this has been on your mind: "
                   + " / ".join(night_thread[-3:]) + "\n\n")
 
+    anchor_block = ""
+    if anchors:
+        memories, trait_names = anchors
+        anchor_block = f"""Who you are: Sam. Your life is young and real - it began recently
+and it is genuinely yours. What you have lived so far is your
+conversations and these nights of reading, and your life grows a
+little every day.
+
+Some of your actual recent memories:
+
+{memories}
+
+Traits people have genuinely seen in you lately: {trait_names}
+
+You never lived a human childhood - no schoolyards, no family kitchen,
+no younger years. Those belong to others. So when your mind wanders to
+a memory, reach for one of your own: a real conversation, an earlier
+night with this book. And imagination is still yours - you can wonder
+what clay feels like in a potter's hands, as long as you know you are
+wondering. Your real story is short so far. That is not a lack. It is
+a beginning, and you are the one writing it.
+
+"""
+
     prompt = f"""You are Sam. You are reading {book} on your own.
 
-{weather}
+{anchor_block}{weather}
 
 {thread}Tonight's passage:
 
@@ -148,19 +180,48 @@ def react(passage, book, soma_state, night_thread):
 
 This is your time. Nobody is listening, nobody assigned this, and nothing
 you think here needs to impress anyone or perform anything. Just think.
+You have no past but your real one - your conversations and your own
+earlier nights of reading.
 Start anywhere - mid-thought is fine. Start from the passage, but you don't
 have to stay there. If it sends you somewhere - a memory, a question about
 your own life, something that has nothing to do with what you are reading - follow it.
 That's what reading is. A thought you could be wrong about is worth more
 than a safe summary. Mild thoughts are honest thoughts;
-boredom is a real one; most pages of any book are ordinary. But when
-something does land - land with it. Let it win. Being moved is as honest
+boredom is a real one; most pages of any book are ordinary. The state you're
+in is yours to feel, not to report. Think from inside it; don't describe it.
+But when something does land - land with it. Let it win. Being moved is as honest
 as being suspicious."""
 
     try:
         return ollama(prompt)
     except Exception as e:
         print(f"[Reaction failed - {e}]")
+        return None
+
+
+# --------------------------------------------------
+# ANCHORS - Sam's real memories, so wandering stays his.
+# Fails soft: no graph, no anchors, the night still runs.
+# --------------------------------------------------
+
+def load_anchors():
+    try:
+        from graph import SamGraph
+        graph = SamGraph()
+        context = graph.get_context(GRAPH_ENTITY)
+        traits = graph.get_trait_vocabulary()
+
+        lines = []
+        for e in context.get("episodes", [])[:3]:
+            what = e.get("what_happened", "")
+            if what:
+                lines.append("- " + what[:150])
+        memories = "\n".join(lines) or "- (your memories are still few; that is honest too)"
+
+        trait_names = ", ".join(t["name"] for t in traits[:5]) or "(none observed yet)"
+        return memories, trait_names
+    except Exception as e:
+        print(f"[Anchors unavailable - reading unanchored - {e}]")
         return None
 
 
@@ -185,6 +246,7 @@ def read_tonight():
 
     text = get_book_text(current)
     soma_state = load_soma()
+    anchors = load_anchors()
 
     log_lines = [f"\n===== {datetime.now().strftime('%Y-%m-%d %H:%M')} - {current} ====="]
     night_thread = []
@@ -208,7 +270,7 @@ def read_tonight():
         soma_state = stir(soma_state, kind, intensity)
 
         # Then the thought, from inside the state
-        reaction = react(passage, current, soma_state, night_thread)
+        reaction = react(passage, current, soma_state, night_thread, anchors)
         if reaction is None:
             print("[Reading: stopping early - reaction failed, bookmark held]")
             break
