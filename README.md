@@ -1,6 +1,6 @@
 # Christopher Phillips
 
-AI Engineering student focused on human-robot interaction, and former operations director. I spent years managing teams in safety-critical environments before moving into AI, and I bring that same systems thinking to the alignment problems I work on now.
+I build relational AI. Sam, below, is fourteen months of it, running today. Before this I was an operations director in safety-critical settings; I'm finishing an MS in AI Engineering at Quantic, first cohort.
 
 ## What I'm building
 
