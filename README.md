@@ -1,3 +1,6 @@
+# This README is out of date (noted Dec 7, 2026).
+The current state of the project is at https://winconllc.com/lab/
+
 # Christopher Phillips
 
 I build relational AI. Sam, below, is fourteen months of it, running today. Before this I was an operations director in safety-critical settings; I'm finishing an MS in AI Engineering at Quantic, first cohort.
